@@ -4,8 +4,11 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -14,23 +17,33 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-    static final int GREEN = Color.parseColor("#0B3D2E");
-    static final int DARK = Color.parseColor("#072A20");
+    static final int BLACK = Color.parseColor("#0A0A0A");
+    static final int CARD = Color.parseColor("#171717");
     static final int GOLD = Color.parseColor("#F2A81D");
-    static final int CARD = Color.parseColor("#114C3A");
+    static final int GREY = Color.parseColor("#BDBDBD");
+    static final int LINE = Color.parseColor("#2A2A2A");
 
     FrameLayout content;
     Button[] nav = new Button[4];
-    View homeView, chatView, radioView, registerView;
-    WebView chatWeb, registerWeb;
-    TextView radioStatus;
-    Button radioBtn;
-    boolean radioPlaying = false;
+    View[] pages = new View[4];
+    WebView chatWeb, radioWeb, registerWeb;
+    LinearLayout chatChooser;
+    int current = 0;
+
+    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+    GradientDrawable cardBg() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(CARD); g.setCornerRadius(dp(18));
+        g.setStroke(dp(1), LINE);
+        return g;
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -38,75 +51,126 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(GREEN);
+        root.setBackgroundColor(BLACK);
 
-        TextView top = new TextView(this);
-        top.setText("KAMPUNGCHAT");
-        top.setTextColor(Color.WHITE);
-        top.setTextSize(22);
-        top.setTypeface(null, Typeface.BOLD);
-        top.setGravity(Gravity.CENTER);
-        top.setPadding(0, 36, 0, 28);
-        top.setBackgroundColor(DARK);
-        root.addView(top);
+        // Header with logo
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(14), dp(16), dp(12));
+        ImageView logo = new ImageView(this);
+        int logoId = getResources().getIdentifier("logo", "drawable", getPackageName());
+        if (logoId != 0) logo.setImageResource(logoId);
+        logo.setAdjustViewBounds(true);
+        header.addView(logo, new LinearLayout.LayoutParams(dp(110), dp(52)));
+        LinearLayout ht = new LinearLayout(this);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        ht.setPadding(dp(12), 0, 0, 0);
+        ht.addView(text("Kampung Chat", 20, Color.WHITE, true));
+        ht.addView(text("kampungchat.org • Community", 13, GREY, false));
+        header.addView(ht);
+        root.addView(header);
+        root.addView(divider());
 
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        pages[0] = makeHome(); pages[1] = makeChat();
+        pages[2] = makeRadio(); pages[3] = makeRegister();
+        for (View p : pages) { p.setVisibility(View.GONE); content.addView(p); }
+
+        // Footer above navigation, all tabs
+        TextView footer = text("App version 3.0 by Del\n© 2002-2026 KampungChat IRC Network. All rights reserved.", 11, GREY, false);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(dp(8), dp(8), dp(8), dp(8));
+        root.addView(divider());
+        root.addView(footer);
 
         LinearLayout bar = new LinearLayout(this);
-        bar.setBackgroundColor(DARK);
-        String[] labels = {"HOME", "CHAT", "RADIO", "REGISTER"};
+        bar.setBackgroundColor(Color.BLACK);
+        String[] labels = {"⌂\nHOME", "💬\nCHAT", "📻\nRADIO", "📝\nREGISTER"};
         for (int i = 0; i < 4; i++) {
             final int idx = i;
             nav[i] = new Button(this);
-            nav[i].setText(labels[i]);
-            nav[i].setTextSize(13);
+            nav[i].setText(labels[i]); nav[i].setTextSize(11);
             nav[i].setBackgroundColor(Color.TRANSPARENT);
             nav[i].setOnClickListener(v -> show(idx));
-            bar.addView(nav[i], new LinearLayout.LayoutParams(0, -2, 1));
+            bar.addView(nav[i], new LinearLayout.LayoutParams(0, dp(64), 1));
         }
         root.addView(bar);
         setContentView(root);
         show(0);
     }
 
+    View divider() { View v = new View(this); v.setBackgroundColor(LINE); v.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1))); return v; }
+
     void show(int idx) {
-        for (int i = 0; i < 4; i++) nav[i].setTextColor(i == idx ? GOLD : Color.WHITE);
-        content.removeAllViews();
-        if (idx == 0) { if (homeView == null) homeView = makeHome(); content.addView(homeView); }
-        if (idx == 1) { if (chatView == null) chatView = makeChat(); content.addView(chatView); }
-        if (idx == 2) { if (radioView == null) radioView = makeRadio(); content.addView(radioView); }
-        if (idx == 3) { if (registerView == null) registerView = makeRegister(); content.addView(registerView); }
+        current = idx;
+        for (int i = 0; i < 4; i++) {
+            nav[i].setTextColor(i == idx ? GOLD : Color.WHITE);
+            pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
+        }
     }
 
     TextView text(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextSize(size); t.setTextColor(color);
         if (bold) t.setTypeface(null, Typeface.BOLD);
-        t.setPadding(36, 18, 36, 18);
         return t;
     }
+
+    LinearLayout card() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackground(cardBg());
+        l.setPadding(dp(20), dp(18), dp(20), dp(18));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(10), 0, dp(10));
+        l.setLayoutParams(p);
+        return l;
+    }
+
+    TextView label(String s) { TextView t = text(s, 12, GOLD, true); t.setLetterSpacing(0.12f); return t; }
 
     View makeHome() {
         ScrollView sv = new ScrollView(this);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(28, 28, 28, 28);
+        l.setPadding(dp(20), dp(18), dp(20), dp(18));
+
+        l.addView(label("WELCOME"));
+        l.addView(text("Chat and listen,\nall in one place.", 34, Color.WHITE, true));
+        TextView sub = text("Join the KampungChat community or tune in to KCFM Radio.", 16, GREY, false);
+        sub.setPadding(0, dp(10), 0, dp(8)); l.addView(sub);
 
         Button chat = new Button(this);
-        chat.setText("💬  Chatroom");
-        chat.setTextSize(18); chat.setTextColor(Color.BLACK);
-        chat.setBackgroundColor(GOLD);
+        chat.setText("💬   Chatroom");
+        chat.setTextSize(17); chat.setTextColor(Color.BLACK); chat.setTypeface(null, Typeface.BOLD);
+        GradientDrawable gb = new GradientDrawable(); gb.setColor(GOLD); gb.setCornerRadius(dp(14));
+        chat.setBackground(gb);
         chat.setOnClickListener(v -> show(1));
-        l.addView(chat);
+        l.addView(chat, new LinearLayout.LayoutParams(-1, dp(58)));
 
-        l.addView(text("Welcome to KampungChat", 22, Color.WHITE, true));
-        TextView w = text("Sembang santai komuniti Malaysia. Masuk Chatroom 1 atau 2, dengar KCFM, dan register nick kau supaya tak kena ambil orang.", 16, Color.WHITE, false);
-        w.setBackgroundColor(CARD); l.addView(w);
+        LinearLayout rules = card();
+        rules.addView(label("COMMUNITY RULES"));
+        String[] r = {
+            "Be respectful to everyone.",
+            "No spam, flooding, or advertising.",
+            "Protect your nickname and password.",
+            "Follow channel operators and network staff."
+        };
+        for (int i = 0; i < r.length; i++) {
+            TextView t = text((i + 1) + "    " + r[i], 15, Color.WHITE, false);
+            t.setPadding(0, dp(12), 0, 0); rules.addView(t);
+        }
+        l.addView(rules);
 
-        l.addView(text("Community Rules", 20, GOLD, true));
-        TextView r = text("1. Hormat semua orang, jangan spam / flood.\n2. Jangan kongsi info peribadi orang lain.\n3. Nick berdaftar tanggungjawab pemilik dia.\n4. Ikut arahan op / staff dalam channel.\n5. Enjoy, ni kampung kita.", 16, Color.WHITE, false);
-        r.setBackgroundColor(CARD); l.addView(r);
+        LinearLayout info = card();
+        info.addView(label("COMMUNITY INFO"));
+        TextView it = text("kampungchat.org", 22, Color.WHITE, true);
+        it.setPadding(0, dp(8), 0, 0); info.addView(it);
+        TextView id = text("Official website and community information  →", 14, GREY, false);
+        id.setPadding(0, dp(6), 0, 0); info.addView(id);
+        info.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://kampungchat.org"))));
+        l.addView(info);
 
         sv.addView(l);
         return sv;
@@ -115,58 +179,84 @@ public class MainActivity extends Activity {
     WebView makeWeb(String url) {
         WebView w = new WebView(this);
         WebSettings s = w.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+        s.setLoadWithOverviewMode(true); s.setUseWideViewPort(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
         w.setWebViewClient(new WebViewClient());
         w.setWebChromeClient(new WebChromeClient());
-        w.loadUrl(url);
+        if (url != null) w.loadUrl(url);
         return w;
     }
 
     View makeChat() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout tabs = new LinearLayout(this);
-        Button b1 = new Button(this); b1.setText("Chatroom 1");
-        Button b2 = new Button(this); b2.setText("Chatroom 2");
-        b1.setBackgroundColor(GOLD); b2.setBackgroundColor(CARD);
-        b2.setTextColor(Color.WHITE);
-        tabs.addView(b1, new LinearLayout.LayoutParams(0, -2, 1));
-        tabs.addView(b2, new LinearLayout.LayoutParams(0, -2, 1));
-        l.addView(tabs);
-        chatWeb = makeWeb("https://kampungchat.org/chatroom-1/");
-        l.addView(chatWeb, new LinearLayout.LayoutParams(-1, 0, 1));
-        b1.setOnClickListener(v -> { b1.setBackgroundColor(GOLD); b1.setTextColor(Color.BLACK); b2.setBackgroundColor(CARD); b2.setTextColor(Color.WHITE); chatWeb.loadUrl("https://kampungchat.org/chatroom-1/"); });
-        b2.setOnClickListener(v -> { b2.setBackgroundColor(GOLD); b2.setTextColor(Color.BLACK); b1.setBackgroundColor(CARD); b1.setTextColor(Color.WHITE); chatWeb.loadUrl("https://kampungchat.org/chatroom-2/"); });
-        return l;
+        FrameLayout f = new FrameLayout(this);
+        ScrollView sv = new ScrollView(this);
+        chatChooser = new LinearLayout(this);
+        chatChooser.setOrientation(LinearLayout.VERTICAL);
+        chatChooser.setPadding(dp(20), dp(18), dp(20), dp(18));
+        chatChooser.addView(label("COMMUNITY CHAT"));
+        chatChooser.addView(text("Choose a room", 34, Color.WHITE, true));
+        TextView sub = text("Join a real-time conversation in either official KampungChat room.", 16, GREY, false);
+        sub.setPadding(0, dp(10), 0, dp(8)); chatChooser.addView(sub);
+        chatChooser.addView(roomCard("CHATROOM 1", "Enter the first official room", "https://kampungchat.org/chatroom-1/"));
+        chatChooser.addView(roomCard("CHATROOM 2", "Enter the second official room", "https://kampungchat.org/chatroom-2/"));
+        LinearLayout first = card();
+        first.addView(text("Joining for the first time?", 17, Color.WHITE, true));
+        TextView fd = text("Enter a nickname in the room to join. Keep personal details out of public chat.", 14, GREY, false);
+        fd.setPadding(0, dp(8), 0, 0); first.addView(fd);
+        chatChooser.addView(first);
+        sv.addView(chatChooser);
+        f.addView(sv);
+
+        LinearLayout webBox = new LinearLayout(this);
+        webBox.setOrientation(LinearLayout.VERTICAL);
+        webBox.setVisibility(View.GONE);
+        Button back = new Button(this);
+        back.setText("←  Rooms"); back.setTextColor(GOLD); back.setBackgroundColor(Color.TRANSPARENT);
+        back.setGravity(Gravity.LEFT);
+        webBox.addView(back);
+        chatWeb = makeWeb(null);
+        webBox.addView(chatWeb, new LinearLayout.LayoutParams(-1, 0, 1));
+        f.addView(webBox);
+        back.setOnClickListener(v -> { webBox.setVisibility(View.GONE); sv.setVisibility(View.VISIBLE); });
+        f.setTag(new Object[]{sv, webBox});
+        return f;
+    }
+
+    View roomCard(String title, String desc, String url) {
+        LinearLayout c = card();
+        c.addView(label("OFFICIAL ROOM"));
+        TextView t = text(title, 28, Color.WHITE, true);
+        t.setPadding(0, dp(8), 0, 0); c.addView(t);
+        TextView d = text(desc + "   →", 15, GREY, false);
+        d.setPadding(0, dp(8), 0, 0); c.addView(d);
+        c.setOnClickListener(v -> {
+            Object[] tag = (Object[]) ((View) c.getParent().getParent().getParent()).getTag();
+            ((View) tag[0]).setVisibility(View.GONE);
+            ((View) tag[1]).setVisibility(View.VISIBLE);
+            chatWeb.loadUrl(url);
+        });
+        return c;
     }
 
     View makeRadio() {
+        ScrollView sv = new ScrollView(this);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER);
-        l.setPadding(40, 40, 40, 40);
-        TextView t = text("📻  KCFM", 34, Color.WHITE, true);
-        t.setGravity(Gravity.CENTER); l.addView(t);
-        radioStatus = text(radioPlaying ? "Sedang main..." : "Tekan play untuk dengar", 16, GOLD, false);
-        radioStatus.setGravity(Gravity.CENTER); l.addView(radioStatus);
-        radioBtn = new Button(this);
-        radioBtn.setText(radioPlaying ? "⏹  STOP" : "▶  PLAY");
-        radioBtn.setTextSize(20); radioBtn.setBackgroundColor(GOLD); radioBtn.setTextColor(Color.BLACK);
-        radioBtn.setOnClickListener(v -> {
-            Intent i = new Intent(this, RadioService.class);
-            if (radioPlaying) { stopService(i); radioPlaying = false; }
-            else {
-                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-                radioPlaying = true;
-            }
-            radioBtn.setText(radioPlaying ? "⏹  STOP" : "▶  PLAY");
-            radioStatus.setText(radioPlaying ? "Sedang main... tukar tab pun jalan" : "Berhenti");
-        });
-        l.addView(radioBtn);
-        return l;
+        l.setPadding(dp(20), dp(18), dp(20), dp(18));
+        l.addView(label("LIVE RADIO"));
+        l.addView(text("KCFM Official Radio", 34, Color.WHITE, true));
+        TextView sub = text("Listen to the official KampungChat radio stream.", 16, GREY, false);
+        sub.setPadding(0, dp(10), 0, dp(8)); l.addView(sub);
+        LinearLayout c = card();
+        c.addView(label("OFFICIAL SERVICE"));
+        TextView t = text("stream.kcfm.org", 22, Color.WHITE, true);
+        t.setPadding(0, dp(8), 0, dp(12)); c.addView(t);
+        radioWeb = makeWeb("https://stream.kcfm.org");
+        c.addView(radioWeb, new LinearLayout.LayoutParams(-1, dp(460)));
+        l.addView(c);
+        sv.addView(l);
+        return sv;
     }
 
     View makeRegister() {
@@ -175,8 +265,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (registerWeb != null && registerWeb.getParent() != null && registerWeb.canGoBack()) { registerWeb.goBack(); return; }
-        if (chatWeb != null && chatWeb.getParent() != null && chatWeb.canGoBack()) { chatWeb.goBack(); return; }
+        if (current == 3 && registerWeb.canGoBack()) { registerWeb.goBack(); return; }
+        if (current == 1 && chatWeb.canGoBack()) { chatWeb.goBack(); return; }
         super.onBackPressed();
     }
 }
