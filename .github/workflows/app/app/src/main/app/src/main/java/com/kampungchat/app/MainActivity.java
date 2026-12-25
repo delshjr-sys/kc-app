@@ -61,12 +61,15 @@ public class MainActivity extends Activity {
         int logoId = getResources().getIdentifier("logo", "drawable", getPackageName());
         if (logoId != 0) logo.setImageResource(logoId);
         logo.setAdjustViewBounds(true);
+        GradientDrawable chip = new GradientDrawable();
+        chip.setColor(Color.WHITE); chip.setCornerRadius(dp(12));
+        logo.setBackground(chip); logo.setPadding(dp(6), dp(4), dp(6), dp(4));
         header.addView(logo, new LinearLayout.LayoutParams(dp(110), dp(52)));
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
         ht.setPadding(dp(12), 0, 0, 0);
-        ht.addView(text("Kampung Chat", 20, Color.WHITE, true));
-        ht.addView(text("kampungchat.org • Community", 13, GREY, false));
+        ht.addView(text("KampungChat", 20, Color.WHITE, true));
+        ht.addView(text("• Malaysian Online Community •", 13, GREY, false));
         header.addView(ht);
         root.addView(header);
         root.addView(divider());
@@ -78,7 +81,7 @@ public class MainActivity extends Activity {
         for (View p : pages) { p.setVisibility(View.GONE); content.addView(p); }
 
         // Footer above navigation, all tabs
-        TextView footer = text("App version 3.0 by Del\n© 2002-2026 KampungChat IRC Network. All rights reserved.", 11, GREY, false);
+        TextView footer = text("App version 3.0 by DeL\n© 2002-2026 KampungChat IRC Network. All rights reserved.", 11, GREY, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(dp(8), dp(8), dp(8), dp(8));
         root.addView(divider());
@@ -137,8 +140,7 @@ public class MainActivity extends Activity {
         l.setPadding(dp(20), dp(18), dp(20), dp(18));
 
         l.addView(label("WELCOME"));
-        l.addView(text("Chat and listen,\nall in one place.", 34, Color.WHITE, true));
-        TextView sub = text("Join the KampungChat community or tune in to KCFM Radio.", 16, GREY, false);
+        TextView sub = text("A warm, nostalgic Malaysian community space bringing together real-time kampung chatting and live community radio streaming in one lightweight mobile app.", 16, GREY, false);
         sub.setPadding(0, dp(10), 0, dp(8)); l.addView(sub);
 
         Button chat = new Button(this);
@@ -152,10 +154,10 @@ public class MainActivity extends Activity {
         LinearLayout rules = card();
         rules.addView(label("COMMUNITY RULES"));
         String[] r = {
-            "Be respectful to everyone.",
-            "No spam, flooding, or advertising.",
-            "Protect your nickname and password.",
-            "Follow channel operators and network staff."
+            "Respect every member - keep the kampung spirit friendly, polite, and welcoming.",
+            "No spam, scams, hate speech, or unauthorized promotional links.",
+            "Protect your privacy - avoid sharing personal info, phone numbers or passwords in public chat.",
+            "Enjoy the radio while you chat! Use headphones for the best experience."
         };
         for (int i = 0; i < r.length; i++) {
             TextView t = text((i + 1) + "    " + r[i], 15, Color.WHITE, false);
@@ -164,12 +166,10 @@ public class MainActivity extends Activity {
         l.addView(rules);
 
         LinearLayout info = card();
-        info.addView(label("COMMUNITY INFO"));
+        info.addView(label("VISIT OFFICIAL WEBSITE"));
         TextView it = text("kampungchat.org", 22, Color.WHITE, true);
         it.setPadding(0, dp(8), 0, 0); info.addView(it);
-        TextView id = text("Official website and community information  →", 14, GREY, false);
-        id.setPadding(0, dp(6), 0, 0); info.addView(id);
-        info.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://kampungchat.org"))));
+        info.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.kampungchat.org"))));
         l.addView(info);
 
         sv.addView(l);
