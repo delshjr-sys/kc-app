@@ -259,8 +259,12 @@ public class MainActivity extends Activity {
         return sv;
     }
 
-    View makeRegister() {
+        View makeRegister() {
         registerWeb = makeWeb("https://login.kampungchat.org/register");
+        WebSettings s = registerWeb.getSettings();
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
         return registerWeb;
     }
 
